@@ -1721,7 +1721,8 @@ void defrData::pathIsDone(int sh, int reset, int osNet, int* needCbk)
     }
   } else if (callbacks->PathCbk) {
     // defrPath->reverseOrder();
-    (*callbacks->PathCbk)(defrPathCbkType, &PathObj, session->UserData);
+    callbacks->InvokeCallback(
+        callbacks->PathCbk, defrPathCbkType, &PathObj, session->UserData);
     PathObj.Destroy();
   }
 

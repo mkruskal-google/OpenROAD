@@ -85,7 +85,7 @@ using std::round;
 #define CALLBACK(func, typ, data) \
     if (!defData->errors) {\
       if (func) { \
-        if ((defData->defRetVal = (*func)(typ, data, defData->session->UserData)) == PARSE_OK) { \
+        if ((defData->defRetVal = defData->callbacks->InvokeCallback(func, typ, data, defData->session->UserData)) == PARSE_OK) { \
         } else if (defData->defRetVal == STOP_PARSE) { \
           return defData->defRetVal; \
         } else { \

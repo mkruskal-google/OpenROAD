@@ -30,6 +30,9 @@
 #ifndef DEFRCALLBACKS_H
 #define DEFRCALLBACKS_H 1
 
+#include <type_traits>
+
+#include "defiDefs.hpp"
 #include "defiKRDefs.hpp"
 #include "defrReader.hpp"
 
@@ -39,6 +42,12 @@ class defrCallbacks
 {
  public:
   void SetUnusedCallbacks(defrVoidCbkFnType f);
+
+  template <typename Arg>
+  int InvokeCallback(int (*func)(defrCallbackType_e, Arg, defiUserData),
+                     defrCallbackType_e type,
+                     std::type_identity_t<Arg> data,
+                     defiUserData user_data) const;
 
   defrStringCbkFnType DesignCbk{nullptr};
   defrStringCbkFnType TechnologyCbk{nullptr};
@@ -144,7 +153,72 @@ class defrCallbacks
   defrStylesCbkFnType StylesCbk{nullptr};
   defrStringCbkFnType ExtensionCbk{nullptr};
   defrComponentMaskShiftLayerCbkFnType ComponentMaskShiftLayerCbk{nullptr};
+  defrVoidCbkFnType UnusedCbk{nullptr};
+
+ private:
+  static defrVoidCbkFnType defaultUnusedCallback();
+
+  template <typename Arg>
+  static int UnusedCallbackAdapter(defrCallbackType_e type,
+                                   Arg arg,
+                                   defiUserData user_data);
+
+  template <typename Arg>
+  static void setUnusedCallback(int (*&slot)(defrCallbackType_e,
+                                             Arg,
+                                             defiUserData),
+                                defrVoidCbkFnType func);
 };
+
+template <typename Arg>
+int defrCallbacks::InvokeCallback(int (*const func)(defrCallbackType_e,
+                                                    Arg,
+                                                    defiUserData),
+                                  const defrCallbackType_e type,
+                                  const std::type_identity_t<Arg> data,
+                                  defiUserData user_data) const
+{
+  if (func == &UnusedCallbackAdapter<Arg>) {
+    if (UnusedCbk == nullptr) {
+      return 0;
+    }
+    void* data_ptr = nullptr;
+    if constexpr (std::is_pointer_v<Arg>) {
+      data_ptr = const_cast<void*>(static_cast<const void*>(data));
+    }
+    return UnusedCbk(type, data_ptr, user_data);
+  }
+  return (*func)(type, data, user_data);
+}
+
+template <typename Arg>
+int defrCallbacks::UnusedCallbackAdapter(const defrCallbackType_e type,
+                                         const Arg arg,
+                                         defiUserData user_data)
+{
+  defrVoidCbkFnType cbk = defaultUnusedCallback();
+  if (cbk == nullptr) {
+    return 0;
+  }
+  void* data_ptr = nullptr;
+  if constexpr (std::is_pointer_v<Arg>) {
+    data_ptr = const_cast<void*>(static_cast<const void*>(arg));
+  }
+  return cbk(type, data_ptr, user_data);
+}
+
+template <typename Arg>
+void defrCallbacks::setUnusedCallback(int (*&slot)(defrCallbackType_e,
+                                                   Arg,
+                                                   defiUserData),
+                                      defrVoidCbkFnType func)
+{
+  if (func == nullptr && slot == &UnusedCallbackAdapter<Arg>) {
+    slot = nullptr;
+  } else if (func != nullptr && slot == nullptr) {
+    slot = &UnusedCallbackAdapter<Arg>;
+  }
+}
 
 END_DEF_PARSER_NAMESPACE
 
